@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funil da carteira digital · Cartão Aurora</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --plano: #f6f7f9;
+    --superficie: #ffffff;
+    --texto: #191919;
+    --texto-2: #666666;
+    --grade: #e7e7e7;
+    --eixo: #c2c2c2;
+    --borda: rgba(11, 11, 11, 0.10);
+    --serie-1: #257de0;
+    --serie-2: #f47230;
+    --serie-3: #00b894;
+    --seq-claro: #cce3fd;
+    --seq-escuro: #1757ac;
+    --bom: #006c10;
+    --critico: #dc3c3d;
+    --critico-fundo: #fdecec;
+    --app: #e8f1fc;
+    --transacional: #e6f7f2;
+    --texto-calor: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --plano: #0b0b0b;
+      --superficie: #191919;
+      --texto: #efefef;
+      --texto-2: #9c9c9c;
+      --grade: #303030;
+      --eixo: #474747;
+      --borda: rgba(255, 255, 255, 0.10);
+      --serie-1: #338ced;
+      --serie-2: #e76624;
+      --serie-3: #00a888;
+      --seq-claro: #1d2a3a;
+      --seq-escuro: #6aabf1;
+      --bom: #53c556;
+      --critico: #eb6263;
+      --critico-fundo: #3a1c1c;
+      --app: #1c2838;
+      --transacional: #16302a;
+      --texto-calor: #0b0b0b;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+      color-scheme: dark;
+      --plano: #0b0b0b;
+      --superficie: #191919;
+      --texto: #efefef;
+      --texto-2: #9c9c9c;
+      --grade: #303030;
+      --eixo: #474747;
+      --borda: rgba(255, 255, 255, 0.10);
+      --serie-1: #338ced;
+      --serie-2: #e76624;
+      --serie-3: #00a888;
+      --seq-claro: #1d2a3a;
+      --seq-escuro: #6aabf1;
+      --bom: #53c556;
+      --critico: #eb6263;
+      --critico-fundo: #3a1c1c;
+      --app: #1c2838;
+      --transacional: #16302a;
+      --texto-calor: #0b0b0b;
+    }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--plano); color: var(--texto);
+    min-height: 100vh; padding: 24px clamp(12px, 3vw, 40px) 40px;
+    font-size: 14px; line-height: 1.45;
+  }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-end; margin-bottom: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+  .sub { color: var(--texto-2); margin: 0; }
+  .controles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .abas { display: inline-flex; background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; padding: 3px; }
+  .abas button { border: 0; background: transparent; color: var(--texto-2); padding: 7px 14px; border-radius: 7px; font: inherit; cursor: pointer; }
+  .abas button[aria-pressed="true"] { background: var(--serie-1); color: #fff; font-weight: 600; }
+  select { font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; }
+  .grade-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: 14px; padding: 18px 20px; }
+  .cartao h2 { font-size: 15px; margin: 0 0 2px; font-weight: 650; }
+  .cartao .nota { color: var(--texto-2); font-size: 12.5px; margin: 0 0 14px; }
+  .kpi .rotulo { color: var(--texto-2); font-size: 13px; }
+  .kpi .valor { font-size: 30px; font-weight: 650; margin: 4px 0 2px; }
+  .kpi .delta { font-size: 13px; font-weight: 600; }
+  .kpi .delta.sobe { color: var(--bom); }
+  .kpi .delta.desce { color: var(--critico); }
+  .kpi .comparacao { color: var(--texto-2); font-size: 12px; }
+  .linha2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+  .linha2b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 900px) { .linha2, .linha2b { grid-template-columns: 1fr; } }
+  .destaques ul { margin: 0; padding-left: 18px; }
+  .destaques li { margin: 6px 0; }
+  .destaques li.alerta::marker { color: var(--critico); }
+  /* funil */
+  .funil-linha { display: grid; grid-template-columns: 190px 1fr 118px; gap: 10px; align-items: center; padding: 5px 0; }
+  .funil-nome { font-size: 13px; }
+  @media (max-width: 600px) {
+    .funil-linha { grid-template-columns: minmax(0, 1fr) 96px; row-gap: 4px; }
+    .funil-trilho { grid-column: 1 / -1; grid-row: 2; height: 18px; }
+    .funil-num { grid-column: 2; grid-row: 1; }
+  }
+  .tag { display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 6px; color: var(--texto-2); margin-top: 2px; }
+  .tag.app { background: var(--app); }
+  .tag.transacional { background: var(--transacional); }
+  .funil-trilho { position: relative; height: 26px; }
+  .funil-barra { position: absolute; left: 0; top: 0; bottom: 0; background: var(--serie-1); border-radius: 0 4px 4px 0; min-width: 3px; }
+  .funil-barra.perda { background: var(--serie-2); }
+  .funil-num { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+  .funil-num small { display: block; color: var(--texto-2); font-size: 11.5px; }
+  .selo { display: inline-block; font-size: 11px; font-weight: 600; color: var(--texto); border: 1px solid var(--serie-2); border-radius: 6px; padding: 0 6px; margin-left: 6px; }
+  /* gráficos */
+  .grafico { position: relative; }
+  .grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .grafico text { fill: var(--texto-2); font-size: 11px; font-family: inherit; }
+  .grafico .linha-grade { stroke: var(--grade); stroke-width: 1; }
+  .grafico .linha-base { stroke: var(--eixo); stroke-width: 1; }
+  .grafico .serie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .grafico .marco { stroke: var(--texto-2); stroke-dasharray: 3 3; stroke-width: 1; }
+  .grafico .marco-texto { fill: var(--texto-2); font-size: 10.5px; }
+  .grafico .mira { stroke: var(--texto-2); stroke-width: 1; }
+  .grafico .ponto { stroke: var(--superficie); stroke-width: 2; }
+  .dica { position: absolute; pointer-events: none; background: var(--superficie); border: 1px solid var(--borda); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 5; }
+  .dica strong { font-size: 13px; }
+  .dica .tracinho { display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  /* tabelas */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: right; color: var(--texto-2); font-weight: 500; padding: 6px 6px; border-bottom: 1px solid var(--eixo); vertical-align: bottom; }
+  th:first-child, td:first-child { text-align: left; }
+  td { padding: 6px; border-bottom: 1px solid var(--grade); text-align: right; font-variant-numeric: tabular-nums; }
+  td.calor { border-radius: 4px; }
+  .rolagem { overflow-x: auto; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--texto-2); font-size: 12px; }
+  .barra-mini { display: inline-block; height: 8px; border-radius: 0 3px 3px 0; vertical-align: middle; margin-right: 6px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--texto-2); margin: 0 0 8px; }
+  .legenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 6px; vertical-align: -1px; }
+  .aviso-alerta { display: inline-block; background: var(--critico-fundo); color: var(--texto); border-radius: 6px; padding: 2px 8px; font-size: 12px; margin-left: 8px; }
+  .aviso-alerta::before { content: "▲ "; color: var(--critico); }
+  footer { color: var(--texto-2); font-size: 12px; margin-top: 18px; }
+  .carregando { padding: 60px 0; text-align: center; color: var(--texto-2); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <div>
+      <h1>Funil da carteira digital · Cartão Aurora</h1>
+      <p class="sub" id="subtitulo">Adesão do cartão à carteira digital do celular · dados fictícios</p>
+    </div>
+    <div class="controles">
+      <div class="abas" role="group" aria-label="Período">
+        <button data-periodo="dia" aria-pressed="false">Diário</button>
+        <button data-periodo="semana" aria-pressed="false">Semanal</button>
+        <button data-periodo="mes" aria-pressed="true">Mensal</button>
+      </div>
+      <select id="filtroCanal" aria-label="Canal"></select>
+      <select id="filtroPerfil" aria-label="Perfil do cliente"></select>
+    </div>
+  </header>
+
+  <div id="conteudo"><div class="carregando">Carregando os dados…</div></div>
+
+  <footer>Projeto de portfólio de Marcela Masiero. Banco, cartão, canais e números são fictícios.</footer>
+</div>
+
+<!--DADOS_DEMO-->
+<script>
+(function () {
+  'use strict';
+
+  var DADOS = null;
+  var estado = { periodo: 'mes', canal: 'todos', perfil: 'todos' };
+  var JANELA = { dia: 30, semana: 12, mes: 12 };
+  var NOME_PERIODO = { dia: 'últimos 30 dias', semana: 'últimas 12 semanas', mes: 'últimos 12 meses' };
+  var CHAVES = ['acessos', 'viu', 'clicou', 'iniciou', 'solicitou', 'aprovado', 'compra'];
+  var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  var MARCOS = [
+    { data: '2026-06-01', texto: 'Campanha de push' },
+    { data: '2026-09-15', texto: 'Nova tela de adesão' },
+    { data: '2026-11-18', texto: 'Instabilidade técnica' }
+  ];
+
+  /* ---------------------------------------------------------- formatação */
+  var fmtInt = function (n) { return Math.round(n).toLocaleString('pt-BR'); };
+  var fmtPct = function (x, casas) { return (x * 100).toLocaleString('pt-BR', { minimumFractionDigits: casas == null ? 1 : casas, maximumFractionDigits: casas == null ? 1 : casas }) + '%'; };
+  var fmtCurto = function (n) {
+    if (n >= 1e6) return (n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
+    if (n >= 1e3) return (n / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
+    return fmtInt(n);
+  };
+  function dataBR(t) { return t.slice(8, 10) + '/' + t.slice(5, 7); }
+  function mesBR(t) { return MESES[+t.slice(5, 7) - 1] + '/' + t.slice(2, 4); }
+  function addDias(t, n) { var d = new Date(t + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function el(tag, attrs, filhos) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'texto') e.textContent = attrs[k];
+      else if (k === 'classe') e.className = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    });
+    (filhos || []).forEach(function (f) { if (f) e.appendChild(typeof f === 'string' ? document.createTextNode(f) : f); });
+    return e;
+  }
+  function svgEl(tag, attrs) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+
+  /* ---------------------------------------------------------- agregação */
+  function linhasFiltradas() {
+    return DADOS.linhas.filter(function (l) {
+      return (estado.canal === 'todos' || l.canal === estado.canal) &&
+             (estado.perfil === 'todos' || l.perfil === estado.perfil);
+    });
+  }
+
+  function vazio() {
+    var o = { dias: 0, maturado: true, recusas: DADOS.motivos.map(function () { return 0; }) };
+    CHAVES.forEach(function (c) { o[c] = 0; });
+    return o;
+  }
+  function somar(alvo, l) {
+    CHAVES.forEach(function (c) { alvo[c] += l[c]; });
+    l.recusas.forEach(function (v, i) { alvo.recusas[i] += v; });
+    alvo.maturado = alvo.maturado && l.maturado;
+  }
+
+  /** Divide o histórico em períodos (dia, bloco de 7 dias terminando na última data, ou mês). */
+  function chaveDoPeriodo(d, periodo, ultima) {
+    if (periodo === 'dia') return d;
+    if (periodo === 'mes') return d.slice(0, 7);
+    var dif = Math.round((new Date(ultima + 'T00:00:00Z') - new Date(d + 'T00:00:00Z')) / 86400000);
+    return addDias(ultima, -7 * Math.floor(dif / 7)); // fim do bloco de 7 dias
+  }
+  function rotuloDoPeriodo(chave, periodo) {
+    if (periodo === 'dia') return dataBR(chave);
+    if (periodo === 'mes') return mesBR(chave + '-01');
+    return dataBR(addDias(chave, -6)) + '–' + dataBR(chave);
+  }
+
+  function serie(linhas, periodo) {
+    var ultima = DADOS.geradoEm;
+    var mapa = {};
+    linhas.forEach(function (l) {
+      var k = chaveDoPeriodo(l.d, periodo, ultima);
+      if (!mapa[k]) { mapa[k] = vazio(); mapa[k].chave = k; }
+      somar(mapa[k], l);
+    });
+    return Object.keys(mapa).sort().map(function (k) {
+      var b = mapa[k];
+      b.rotulo = rotuloDoPeriodo(k, periodo);
+      return b;
+    });
+  }
+
+  /* ---------------------------------------------------------- render */
+  function render() {
+    var linhas = linhasFiltradas();
+    var todos = serie(linhas, estado.periodo);
+    var janela = todos.slice(-JANELA[estado.periodo]);
+    var total = vazio();
+    janela.forEach(function (b) { somar(total, b); });
+
+    var cont = document.getElementById('conteudo');
+    cont.innerHTML = '';
+
+    var kpis = calcularKpis(todos);
+    cont.appendChild(blocoKpis(kpis));
+
+    var l1 = el('div', { classe: 'linha2' });
+    l1.appendChild(blocoFunil(total, janela));
+    l1.appendChild(blocoDestaques(total, janela, kpis, linhas));
+    cont.appendChild(l1);
+
+    var l2 = el('div', { classe: 'linha2b' });
+    l2.appendChild(cartaoGrafico('Cartões adicionados à carteira', 'Tokens aprovados na base transacional, por ' + ({ dia: 'dia', semana: 'semana', mes: 'mês' })[estado.periodo],
+      janela, function (b) { return b.aprovado; }, fmtInt, 'var(--serie-1)'));
+    l2.appendChild(cartaoGrafico('Conversão total', 'Cartões adicionados ÷ acessos à área do cartão',
+      janela, function (b) { return b.acessos ? b.aprovado / b.acessos : 0; }, function (v) { return fmtPct(v, 2); }, 'var(--serie-1)'));
+    cont.appendChild(l2);
+
+    cont.appendChild(blocoTabelaDimensao('Conversão por canal', 'canal', linhas, janela));
+
+    var l3 = el('div', { classe: 'linha2' });
+    l3.appendChild(blocoRecusas(total));
+    l3.appendChild(blocoRecusaTecnica(janela));
+    cont.appendChild(l3);
+
+    cont.appendChild(blocoTabelaDimensao('Conversão por perfil do cliente', 'perfil', linhas, janela));
+
+    document.getElementById('subtitulo').textContent =
+      'Adesão do cartão à carteira digital do celular · ' + NOME_PERIODO[estado.periodo] +
+      ' até ' + dataBR(DADOS.geradoEm) + '/' + DADOS.geradoEm.slice(0, 4) + ' · dados fictícios';
+  }
+
+  /* ---------------------------------------------------------- KPIs */
+  function calcularKpis(todos) {
+    var atual = todos[todos.length - 1];
+    var anterior = estado.periodo === 'dia' ? todos[todos.length - 8] : todos[todos.length - 2];
+    var comp = estado.periodo === 'dia'
+      ? atual.rotulo + ' vs ' + anterior.rotulo + ' (mesmo dia da semana anterior)'
+      : estado.periodo === 'semana' ? 'semana ' + atual.rotulo + ' vs semana anterior'
+      : atual.rotulo + ' vs ' + anterior.rotulo;
+
+    // Ativação só faz sentido para períodos que já tiveram 30 dias para a 1ª compra
+    var maduros = todos.filter(function (b) { return b.maturado; });
+    var mAtual = maduros[maduros.length - 1];
+    var mAnterior = estado.periodo === 'dia' ? maduros[maduros.length - 8] : maduros[maduros.length - 2];
+
+    return [
+      { rotulo: 'Cartões adicionados', valor: atual.aprovado, ant: anterior.aprovado, fmt: fmtInt, comp: comp, rotAtual: atual.rotulo, rotAnt: estado.periodo === 'semana' ? 'a semana anterior' : anterior.rotulo },
+      { rotulo: 'Conversão total', valor: atual.aprovado / atual.acessos, ant: anterior.aprovado / anterior.acessos, fmt: function (v) { return fmtPct(v, 2); }, comp: comp, pp: true },
+      { rotulo: 'Aprovação do token', valor: atual.aprovado / atual.solicitou, ant: anterior.aprovado / anterior.solicitou, fmt: function (v) { return fmtPct(v); }, comp: comp, pp: true },
+      { rotulo: 'Ativação em 30 dias', valor: mAtual ? mAtual.compra / mAtual.aprovado : null, ant: mAnterior ? mAnterior.compra / mAnterior.aprovado : null,
+        fmt: function (v) { return fmtPct(v); }, pp: true,
+        comp: mAtual ? 'safra ' + mAtual.rotulo + ' vs ' + mAnterior.rotulo + ' (os últimos 30 dias ainda estão em maturação)' : '' }
+    ];
+  }
+
+  function blocoKpis(kpis) {
+    var g = el('div', { classe: 'grade-cards' });
+    kpis.forEach(function (k) {
+      var delta = null, texto = '';
+      if (k.valor != null && k.ant) {
+        if (k.pp) { delta = k.valor - k.ant; texto = (delta >= 0 ? '+' : '−') + Math.abs(delta * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' p.p.'; }
+        else { delta = k.valor / k.ant - 1; texto = (delta >= 0 ? '+' : '−') + fmtPct(Math.abs(delta)); }
+      }
+      g.appendChild(el('div', { classe: 'cartao kpi' }, [
+        el('div', { classe: 'rotulo', texto: k.rotulo }),
+        el('div', { classe: 'valor', texto: k.valor == null ? '—' : k.fmt(k.valor) }),
+        delta == null ? null : el('div', { classe: 'delta ' + (delta >= 0 ? 'sobe' : 'desce'), texto: (delta >= 0 ? '▲ ' : '▼ ') + texto }),
+        el('div', { classe: 'comparacao', texto: k.comp })
+      ]));
+    });
+    return g;
+  }
+
+  /* ---------------------------------------------------------- funil */
+  function blocoFunil(total) {
+    var c = el('div', { classe: 'cartao' }, [
+      el('h2', { texto: 'Funil do período' }),
+      el('p', { classe: 'nota', texto: 'Etapas do app (eventos) e da base transacional. O sucesso é o token aprovado na base transacional, não uma tela do app.' })
+    ]);
+    var etapas = DADOS.etapas;
+    var topo = total.acessos || 1;
+    var piorIdx = -1, piorTaxa = 2;
+    for (var i = 1; i < etapas.length - 1; i++) { // a 1ª compra fica fora: depende de maturação
+      var t = total[etapas[i].chave] / (total[etapas[i - 1].chave] || 1);
+      if (t < piorTaxa) { piorTaxa = t; piorIdx = i; }
+    }
+    etapas.forEach(function (e, i) {
+      var v = total[e.chave];
+      var base = i === etapas.length - 1 ? total.aprovado : topo;
+      var largura = Math.max(0.4, (v / topo) * 100);
+      var taxa = i === 0 ? null : v / (total[etapas[i - 1].chave] || 1);
+      var nome = el('div', { classe: 'funil-nome' }, [
+        el('div', {}, [e.nome, i === piorIdx ? el('span', { classe: 'selo', texto: 'maior perda' }) : null]),
+        el('span', { classe: 'tag ' + e.origem, texto: e.origem === 'app' ? 'app' : 'transacional' })
+      ]);
+      var barra = el('div', { classe: 'funil-barra' + (i === piorIdx ? ' perda' : ''), style: 'width:' + largura + '%' });
+      var dica = e.nome + ': ' + fmtInt(v) + (taxa == null ? '' : ' · ' + fmtPct(taxa) + ' da etapa anterior · ' + fmtPct(v / topo, 2) + ' do topo');
+      barra.setAttribute('title', dica);
+      var num = el('div', { classe: 'funil-num' }, [
+        fmtInt(v),
+        el('small', { texto: taxa == null ? '100% do topo' : fmtPct(taxa) + ' da anterior' })
+      ]);
+      c.appendChild(el('div', { classe: 'funil-linha' }, [nome, el('div', { classe: 'funil-trilho' }, [barra]), num]));
+    });
+    c.appendChild(el('p', { classe: 'nota', style: 'margin:10px 0 0', texto: 'A 1ª compra considera até 30 dias depois da adesão, então os dias mais recentes ainda vão crescer.' }));
+    return c;
+  }
+
+  /* ---------------------------------------------------------- destaques */
+  function blocoDestaques(total, janela, kpis, linhas) {
+    var itens = [];
+    var etapas = DADOS.etapas;
+    var pior = null;
+    for (var i = 1; i < etapas.length - 1; i++) {
+      var t = total[etapas[i].chave] / (total[etapas[i - 1].chave] || 1);
+      if (!pior || t < pior.t) pior = { t: t, de: etapas[i - 1].nome, para: etapas[i].nome };
+    }
+    itens.push({ texto: 'A maior perda está entre "' + pior.de + '" e "' + pior.para + '": só ' + fmtPct(pior.t) + ' avançam. É a etapa com mais espaço para teste.' });
+
+    var k = kpis[0];
+    var v = k.valor / k.ant - 1;
+    itens.push({ texto: 'Em ' + k.rotAtual + ', foram ' + fmtInt(k.valor) + ' cartões adicionados, ' + (v >= 0 ? 'alta' : 'queda') + ' de ' + fmtPct(Math.abs(v)) + ' contra ' + k.rotAnt + '.', alerta: v <= -0.15 });
+
+    if (estado.canal === 'todos') {
+      var porCanal = agruparPor(linhas, janela, 'canal').filter(function (g) { return g.total.acessos > 0; });
+      porCanal.sort(function (a, b) { return b.total.aprovado / b.total.acessos - a.total.aprovado / a.total.acessos; });
+      var melhor = porCanal[0], piorC = porCanal[porCanal.length - 1];
+      itens.push({ texto: melhor.nome + ' converte ' + fmtPct(melhor.total.aprovado / melhor.total.acessos, 2) + ' dos acessos em cartão adicionado; ' + piorC.nome + ' converte ' + fmtPct(piorC.total.aprovado / piorC.total.acessos, 2) + '. ' + piorC.nome + ' traz volume, mas pede outra mensagem ou outro momento.' });
+    }
+
+    var tec = taxaTecnica(janela);
+    var pico = picoTecnico(janela, tec);
+    if (pico) itens.push({ alerta: true, texto: 'Em ' + pico.rotulo + ' as recusas técnicas chegaram a ' + fmtPct(pico.taxa) + ' das solicitações, contra ' + fmtPct(pico.media) + ' no restante do período. Vale abrir com o time de tecnologia.' });
+
+    var antes = janelaDatas(linhas, '2026-07-17', '2026-09-14'), depois = janelaDatas(linhas, '2026-09-15', '2026-11-13');
+    if (antes.clicou && depois.clicou) {
+      var a = antes.iniciou / antes.clicou, d = depois.iniciou / depois.clicou;
+      itens.push({ texto: 'Desde a nova tela de adesão (15/09), quem clica e inicia a adesão passou de ' + fmtPct(a) + ' para ' + fmtPct(d) + ' (60 dias antes vs 60 dias depois).' });
+    }
+
+    var c = el('div', { classe: 'cartao destaques' }, [
+      el('h2', { texto: 'Destaques' }),
+      el('p', { classe: 'nota', texto: 'Gerados automaticamente a partir dos filtros escolhidos' })
+    ]);
+    var ul = el('ul');
+    itens.forEach(function (it) { ul.appendChild(el('li', { classe: it.alerta ? 'alerta' : '', texto: it.texto })); });
+    c.appendChild(ul);
+    return c;
+  }
+
+  function janelaDatas(linhas, ini, fim) {
+    var t = vazio();
+    linhas.forEach(function (l) { if (l.d >= ini && l.d <= fim) somar(t, l); });
+    return t;
+  }
+
+  function agruparPor(linhas, janela, campo) {
+    var ini = janela[0].chave, ultima = DADOS.geradoEm;
+    var inicioData = estado.periodo === 'dia' ? ini : estado.periodo === 'mes' ? ini + '-01' : addDias(ini, -6);
+    var mapa = {};
+    linhas.forEach(function (l) {
+      if (l.d < inicioData || l.d > ultima) return;
+      if (!mapa[l[campo]]) mapa[l[campo]] = vazio();
+      somar(mapa[l[campo]], l);
+    });
+    return Object.keys(mapa).map(function (n) { return { nome: n, total: mapa[n] }; });
+  }
+
+  /* ---------------------------------------------------------- recusas */
+  var GRUPOS = ['Validação do cliente', 'Validação do cartão', 'Erros técnicos'];
+  var COR_GRUPO = { 'Validação do cliente': 'var(--serie-1)', 'Validação do cartão': 'var(--serie-2)', 'Erros técnicos': 'var(--serie-3)' };
+
+  function taxaTecnica(janela) {
+    return janela.map(function (b) {
+      var tec = 0;
+      DADOS.motivos.forEach(function (m, i) { if (m.grupo === 'Erros técnicos') tec += b.recusas[i]; });
+      return b.solicitou ? tec / b.solicitou : 0;
+    });
+  }
+  function picoTecnico(janela, taxas) {
+    if (janela.length < 6) return null;
+    var idx = taxas.indexOf(Math.max.apply(null, taxas));
+    var resto = taxas.filter(function (_, i) { return i !== idx; });
+    var media = resto.reduce(function (a, b) { return a + b; }, 0) / resto.length;
+    var dp = Math.sqrt(resto.reduce(function (a, b) { return a + (b - media) * (b - media); }, 0) / resto.length);
+    if (taxas[idx] > media + 4 * dp && taxas[idx] > media * 1.3) return { rotulo: janela[idx].rotulo, taxa: taxas[idx], media: media, idx: idx };
+    return null;
+  }
+
+  function blocoRecusas(total) {
+    var c = el('div', { classe: 'cartao' }, [
+      el('h2', { texto: 'Recusas do token por motivo' }),
+      el('p', { classe: 'nota', texto: fmtInt(total.solicitou - total.aprovado) + ' recusas, ' + fmtPct((total.solicitou - total.aprovado) / (total.solicitou || 1)) + ' das solicitações do período' })
+    ]);
+    var leg = el('div', { classe: 'legenda' });
+    GRUPOS.forEach(function (g) { var s = el('span', { texto: g }); s.style.setProperty('--c', COR_GRUPO[g]); leg.appendChild(s); });
+    c.appendChild(leg);
+    var maxV = Math.max.apply(null, total.recusas) || 1;
+    var tab = el('table');
+    tab.appendChild(el('thead', {}, [el('tr', {}, [el('th', { texto: 'Motivo' }), el('th', { texto: 'Recusas' }), el('th', { texto: '% das solicitações' })])]));
+    var corpo = el('tbody');
+    GRUPOS.forEach(function (g) {
+      DADOS.motivos.forEach(function (m, i) {
+        if (m.grupo !== g) return;
+        var v = total.recusas[i];
+        var barra = el('span', { classe: 'barra-mini', style: 'width:' + Math.max(2, v / maxV * 110) + 'px;background:' + COR_GRUPO[g] });
+        corpo.appendChild(el('tr', { title: g }, [
+          el('td', {}, [barra, m.nome]),
+          el('td', { texto: fmtInt(v) }),
+          el('td', { texto: fmtPct(v / (total.solicitou || 1), 2) })
+        ]));
+      });
+    });
+    tab.appendChild(corpo);
+    c.appendChild(el('div', { classe: 'rolagem' }, [tab]));
+    return c;
+  }
+
+  function blocoRecusaTecnica(janela) {
+    var taxas = taxaTecnica(janela);
+    var pico = picoTecnico(janela, taxas);
+    var titulo = el('h2', {}, ['Recusas técnicas', pico ? el('span', { classe: 'aviso-alerta', texto: 'pico em ' + pico.rotulo }) : null]);
+    var c = el('div', { classe: 'cartao' }, [titulo, el('p', { classe: 'nota', texto: 'Tempo esgotado e erro no emissor ÷ tokens solicitados. Um salto aqui costuma ser instabilidade, não comportamento do cliente.' })]);
+    c.appendChild(graficoLinha(janela.map(function (b, i) { return { rotulo: b.rotulo, chave: b.chave, valor: taxas[i] }; }), function (v) { return fmtPct(v); }, 'var(--serie-3)', 'Recusa técnica'));
+    return c;
+  }
+
+  /* ---------------------------------------------------------- tabela por dimensão */
+  function blocoTabelaDimensao(titulo, campo, linhas, janela) {
+    var grupos = agruparPor(linhas, janela, campo).filter(function (g) { return g.total.acessos > 0; });
+    grupos.sort(function (a, b) { return b.total.acessos - a.total.acessos; });
+    var totalAprov = grupos.reduce(function (s, g) { return s + g.total.aprovado; }, 0) || 1;
+    var etapas = DADOS.etapas;
+    var c = el('div', { classe: 'cartao', style: 'margin-bottom:14px' }, [
+      el('h2', { texto: titulo }),
+      el('p', { classe: 'nota', texto: 'Conversão de cada etapa em relação à anterior, ' + NOME_PERIODO[estado.periodo] + '. Quanto mais escura a célula, maior a conversão naquela etapa.' })
+    ]);
+    var cab = [el('th', { texto: campo === 'canal' ? 'Canal' : 'Perfil' }), el('th', { texto: 'Acessos' })];
+    for (var i = 1; i < etapas.length - 1; i++) cab.push(el('th', { texto: etapas[i].nome }));
+    cab.push(el('th', { texto: 'Conversão total' }), el('th', { texto: '% dos cartões adicionados' }));
+    var tab = el('table', {}, [el('thead', {}, [el('tr', {}, cab)])]);
+    var corpo = el('tbody');
+    // escala por coluna, para comparar canais dentro da mesma etapa
+    var escalas = [];
+    for (var j = 1; j < etapas.length - 1; j++) {
+      var vals = grupos.map(function (g) { return g.total[etapas[j].chave] / (g.total[etapas[j - 1].chave] || 1); });
+      escalas.push([Math.min.apply(null, vals), Math.max.apply(null, vals)]);
+    }
+    grupos.forEach(function (g) {
+      var tds = [el('td', { texto: g.nome }), el('td', { texto: fmtCurto(g.total.acessos) })];
+      for (var j = 1; j < etapas.length - 1; j++) {
+        var t = g.total[etapas[j].chave] / (g.total[etapas[j - 1].chave] || 1);
+        var e = escalas[j - 1];
+        var f = e[1] > e[0] ? (t - e[0]) / (e[1] - e[0]) : 0.5;
+        var td = el('td', { classe: 'calor', texto: fmtPct(t), title: g.nome + ' · ' + etapas[j].nome + ': ' + fmtPct(t) });
+        td.style.background = 'color-mix(in oklab, var(--seq-claro) ' + Math.round((1 - f) * 100) + '%, var(--seq-escuro))';
+        td.style.color = f > 0.55 ? 'var(--texto-calor)' : 'var(--texto)';
+        tds.push(td);
+      }
+      tds.push(el('td', { texto: fmtPct(g.total.aprovado / g.total.acessos, 2) }));
+      tds.push(el('td', { texto: fmtPct(g.total.aprovado / totalAprov) }));
+      corpo.appendChild(el('tr', {}, tds));
+    });
+    tab.appendChild(corpo);
+    c.appendChild(el('div', { classe: 'rolagem' }, [tab]));
+    return c;
+  }
+
+  /* ---------------------------------------------------------- gráfico de linha (SVG) */
+  function cartaoGrafico(titulo, nota, janela, valorFn, fmt, cor) {
+    var pontos = janela.map(function (b) { return { rotulo: b.rotulo, chave: b.chave, valor: valorFn(b) }; });
+    var c = el('div', { classe: 'cartao' }, [el('h2', { texto: titulo }), el('p', { classe: 'nota', texto: nota })]);
+    c.appendChild(graficoLinha(pontos, fmt, cor, titulo));
+    return c;
+  }
+
+  function escalaBonita(max) {
+    if (max <= 0) return { max: 1, passo: 0.25 };
+    var bruto = max / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto)));
+    var passo = [1, 2, 2.5, 5, 10].map(function (m) { return m * pot; }).find(function (p) { return p >= bruto; });
+    return { max: passo * 4, passo: passo };
+  }
+
+  function graficoLinha(pontos, fmt, cor, nomeSerie) {
+    var W = 560, H = 220, m = { e: 58, d: 12, t: 16, b: 28 };
+    var w = W - m.e - m.d, h = H - m.t - m.b;
+    var esc = escalaBonita(Math.max.apply(null, pontos.map(function (p) { return p.valor; })) * 1.05);
+    var x = function (i) { return m.e + (pontos.length === 1 ? w / 2 : i * w / (pontos.length - 1)); };
+    var y = function (v) { return m.t + h - v / esc.max * h; };
+
+    var caixa = el('div', { classe: 'grafico' });
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': nomeSerie });
+    for (var v = 0; v <= esc.max + 1e-9; v += esc.passo) {
+      svg.appendChild(svgEl('line', { x1: m.e, x2: W - m.d, y1: y(v), y2: y(v), 'class': v === 0 ? 'linha-base' : 'linha-grade' }));
+      var tx = svgEl('text', { x: m.e - 8, y: y(v) + 4, 'text-anchor': 'end' });
+      tx.textContent = fmt(v);
+      svg.appendChild(tx);
+    }
+    var passoRot = Math.ceil(pontos.length / 6);
+    pontos.forEach(function (p, i) {
+      if ((pontos.length - 1 - i) % passoRot !== 0) return;
+      var t = svgEl('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' });
+      t.textContent = p.rotulo.length > 12 ? p.rotulo.slice(0, 5) : p.rotulo;
+      svg.appendChild(t);
+    });
+    // marcos (acontecimentos conhecidos) dentro da janela
+    MARCOS.forEach(function (mc) {
+      var idx = pontos.findIndex(function (p) { return contem(p.chave, mc.data); });
+      if (idx < 0) return;
+      svg.appendChild(svgEl('line', { x1: x(idx), x2: x(idx), y1: m.t, y2: m.t + h, 'class': 'marco' }));
+      var t = svgEl('text', { x: x(idx) + (idx > pontos.length * 0.7 ? -4 : 4), y: m.t + 2, 'class': 'marco-texto', 'text-anchor': idx > pontos.length * 0.7 ? 'end' : 'start' });
+      t.textContent = mc.texto;
+      svg.appendChild(t);
+    });
+    var d = pontos.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(p.valor).toFixed(1); }).join('');
+    var caminho = svgEl('path', { d: d, 'class': 'serie' });
+    caminho.style.stroke = cor;
+    svg.appendChild(caminho);
+    var ultimo = svgEl('circle', { cx: x(pontos.length - 1), cy: y(pontos[pontos.length - 1].valor), r: 4.5, 'class': 'ponto' });
+    ultimo.style.fill = cor;
+    svg.appendChild(ultimo);
+
+    // mira + dica
+    var mira = svgEl('line', { y1: m.t, y2: m.t + h, 'class': 'mira', visibility: 'hidden' });
+    var marcador = svgEl('circle', { r: 5, 'class': 'ponto', visibility: 'hidden' });
+    marcador.style.fill = cor;
+    svg.appendChild(mira); svg.appendChild(marcador);
+    var alvo = svgEl('rect', { x: m.e - 10, y: 0, width: w + 20, height: H, fill: 'transparent', tabindex: 0 });
+    svg.appendChild(alvo);
+    var dica = el('div', { classe: 'dica' });
+    function mostrar(i) {
+      var px = x(i), py = y(pontos[i].valor);
+      mira.setAttribute('x1', px); mira.setAttribute('x2', px); mira.setAttribute('visibility', 'visible');
+      marcador.setAttribute('cx', px); marcador.setAttribute('cy', py); marcador.setAttribute('visibility', 'visible');
+      dica.textContent = '';
+      var tr = el('span', { classe: 'tracinho' }); tr.style.background = cor;
+      dica.appendChild(el('div', {}, [el('strong', { texto: fmt(pontos[i].valor) })]));
+      dica.appendChild(el('div', {}, [tr, nomeSerie + ' · ' + pontos[i].rotulo]));
+      dica.style.display = 'block';
+      var r = svg.getBoundingClientRect(), esc2 = r.width / W;
+      var left = px * esc2 + 12;
+      if (left + 190 > r.width) left = px * esc2 - 200;
+      dica.style.left = left + 'px'; dica.style.top = Math.max(0, py * esc2 - 20) + 'px';
+    }
+    function esconder() { mira.setAttribute('visibility', 'hidden'); marcador.setAttribute('visibility', 'hidden'); dica.style.display = 'none'; }
+    var atualI = pontos.length - 1;
+    alvo.addEventListener('pointermove', function (ev) {
+      var r = svg.getBoundingClientRect();
+      var sx = (ev.clientX - r.left) * W / r.width;
+      atualI = Math.max(0, Math.min(pontos.length - 1, Math.round((sx - m.e) / (w / Math.max(1, pontos.length - 1)))));
+      mostrar(atualI);
+    });
+    alvo.addEventListener('pointerleave', esconder);
+    alvo.addEventListener('focus', function () { mostrar(atualI); });
+    alvo.addEventListener('blur', esconder);
+    alvo.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowLeft') atualI = Math.max(0, atualI - 1);
+      else if (ev.key === 'ArrowRight') atualI = Math.min(pontos.length - 1, atualI + 1);
+      else return;
+      ev.preventDefault(); mostrar(atualI);
+    });
+    caixa.appendChild(svg);
+    caixa.appendChild(dica);
+
+    // tabela de apoio (acessibilidade)
+    var det = el('details', {}, [el('summary', { texto: 'Ver em tabela' })]);
+    var tab = el('table', {}, [el('thead', {}, [el('tr', {}, [el('th', { texto: 'Período' }), el('th', { texto: nomeSerie })])])]);
+    var corpo = el('tbody');
+    pontos.forEach(function (p) { corpo.appendChild(el('tr', {}, [el('td', { texto: p.rotulo }), el('td', { texto: fmt(p.valor) })])); });
+    tab.appendChild(corpo);
+    det.appendChild(el('div', { classe: 'rolagem' }, [tab]));
+    caixa.appendChild(det);
+    return caixa;
+  }
+
+  function contem(chave, data) {
+    if (estado.periodo === 'dia') return chave === data;
+    if (estado.periodo === 'mes') return chave === data.slice(0, 7);
+    return data <= chave && data >= addDias(chave, -6);
+  }
+
+  /* ---------------------------------------------------------- início */
+  function preencherFiltros() {
+    var canais = [], perfis = [];
+    DADOS.linhas.forEach(function (l) {
+      if (canais.indexOf(l.canal) < 0) canais.push(l.canal);
+      if (perfis.indexOf(l.perfil) < 0) perfis.push(l.perfil);
+    });
+    var fc = document.getElementById('filtroCanal'), fp = document.getElementById('filtroPerfil');
+    fc.appendChild(el('option', { value: 'todos', texto: 'Todos os canais' }));
+    canais.forEach(function (c) { fc.appendChild(el('option', { value: c, texto: c })); });
+    fp.appendChild(el('option', { value: 'todos', texto: 'Todos os perfis' }));
+    perfis.forEach(function (p) { fp.appendChild(el('option', { value: p, texto: p })); });
+    fc.addEventListener('change', function () { estado.canal = fc.value; render(); });
+    fp.addEventListener('change', function () { estado.perfil = fp.value; render(); });
+    document.querySelectorAll('.abas button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        estado.periodo = b.getAttribute('data-periodo');
+        document.querySelectorAll('.abas button').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        render();
+      });
+    });
+  }
+
+  function iniciar(dados) {
+    DADOS = typeof dados === 'string' ? JSON.parse(dados) : dados;
+    preencherFiltros();
+    render();
+  }
+
+  function falhar(erro) {
+    document.getElementById('conteudo').innerHTML = '';
+    document.getElementById('conteudo').appendChild(el('div', { classe: 'carregando', texto: 'Não foi possível carregar os dados: ' + (erro && erro.message ? erro.message : erro) }));
+  }
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run.withSuccessHandler(iniciar).withFailureHandler(falhar).obterDados();
+  } else if (typeof gerarDadosFicticios === 'function') {
+    iniciar(gerarDadosFicticios()); // versão de demonstração, fora do Apps Script
+  } else {
+    falhar('abra pelo Apps Script ou pela versão de demonstração.');
+  }
+})();
+</script>
+</body>
+</html>
