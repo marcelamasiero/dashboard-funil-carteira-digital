@@ -581,11 +581,13 @@
       svg.appendChild(t);
     });
     // marcos (acontecimentos conhecidos) dentro da janela
+    var nMarco = 0;
     MARCOS.forEach(function (mc) {
       var idx = pontos.findIndex(function (p) { return contem(p.chave, mc.data); });
       if (idx < 0) return;
+      var desloc = 13 * (nMarco++); // um rótulo abaixo do outro, para não encavalar
       svg.appendChild(svgEl('line', { x1: x(idx), x2: x(idx), y1: m.t, y2: m.t + h, 'class': 'marco' }));
-      var t = svgEl('text', { x: x(idx) + (idx > pontos.length * 0.7 ? -4 : 4), y: m.t + 2, 'class': 'marco-texto', 'text-anchor': idx > pontos.length * 0.7 ? 'end' : 'start' });
+      var t = svgEl('text', { x: x(idx) + (idx > pontos.length * 0.7 ? -4 : 4), y: m.t + 2 + desloc, 'class': 'marco-texto', 'text-anchor': idx > pontos.length * 0.7 ? 'end' : 'start' });
       t.textContent = mc.texto;
       svg.appendChild(t);
     });
